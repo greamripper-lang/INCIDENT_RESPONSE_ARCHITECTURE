@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Incident Response Console — NIST SP 800-61</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0B1220;
+    --panel: #121B2E;
+    --panel-2: #0E1626;
+    --border: #223049;
+    --text: #DCE6F2;
+    --muted: #7C8CA6;
+    --cyan: #4FD1C5;
+    --amber: #F2A93B;
+    --red: #E5484D;
+    --blue: #5B8DEF;
+    --green: #59D9A0;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 500px at 15% -10%, rgba(79,209,197,0.06), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(91,141,239,0.08), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Space Grotesk', sans-serif;
+    min-height:100vh;
+    padding:32px 24px 64px;
+  }
+  .mono{font-family:'IBM Plex Mono', monospace;}
+  .wrap{max-width:1180px;margin:0 auto;}
+
+  /* ===== Header ===== */
+  header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:28px;border-bottom:1px solid var(--border);padding-bottom:20px;}
+  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;color:var(--cyan);text-transform:uppercase;margin-bottom:8px;}
+  h1{margin:0;font-size:28px;font-weight:700;letter-spacing:-0.01em;}
+  .subtitle{color:var(--muted);font-size:14px;margin-top:6px;}
+  .clock{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--muted);text-align:right;}
+  .clock span{color:var(--text);}
+
+  /* ===== NIST 4-stage tracker ===== */
+  .tracker{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-bottom:32px;background:var(--border);border-radius:10px;overflow:hidden;border:1px solid var(--border);}
+  .stage{background:var(--panel-2);padding:16px 18px;position:relative;transition:background .25s ease;}
+  .stage.active{background:var(--panel);}
+  .stage .num{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:.08em;}
+  .stage.active .num{color:var(--cyan);}
+  .stage .label{font-size:13.5px;font-weight:600;margin-top:4px;}
+  .stage.active .label{color:#fff;}
+  .stage .bar{position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--cyan);transition:width .3s ease;}
+  .stage.active .bar{width:100%;}
+
+  /* ===== Layout ===== */
+  .grid{display:grid;grid-template-columns:1.05fr 0.95fr;gap:22px;align-items:start;}
+  @media (max-width:900px){.grid{grid-template-columns:1fr;}}
+
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:24px;}
+  .panel h2{font-size:15px;margin:0 0 4px;letter-spacing:.02em;}
+  .panel .desc{color:var(--muted);font-size:12.5px;margin-bottom:20px;}
+
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-family:'IBM Plex Mono',monospace;letter-spacing:.03em;}
+  .field{margin-bottom:16px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  input[type=text], input[type=date], input[type=time], textarea, select{
+    width:100%;background:var(--panel-2);border:1px solid var(--border);color:var(--text);
+    border-radius:8px;padding:10px 12px;font-family:'Space Grotesk',sans-serif;font-size:14px;
+    outline:none;transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  textarea{resize:vertical;min-height:60px;font-family:'Space Grotesk',sans-serif;}
+  input:focus, textarea:focus, select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(79,209,197,0.12);}
+  select{appearance:none;background-image:linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);background-position:calc(100% - 18px) center, calc(100% - 13px) center;background-size:5px 5px, 5px 5px;background-repeat:no-repeat;}
+
+  .toggle{display:flex;gap:8px;}
+  .toggle button{flex:1;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--panel-2);color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:13px;cursor:pointer;transition:all .15s ease;}
+  .toggle button.on-yes.selected{border-color:var(--green);color:var(--green);background:rgba(89,217,160,0.08);}
+  .toggle button.on-no.selected{border-color:var(--red);color:var(--red);background:rgba(229,72,77,0.08);}
+
+  .generate{width:100%;margin-top:6px;padding:13px;border-radius:8px;border:none;background:var(--cyan);color:#04211d;font-weight:700;font-size:14px;cursor:pointer;letter-spacing:.02em;transition:transform .1s ease, background .15s ease;}
+  .generate:hover{background:#63e0d4;}
+  .generate:active{transform:scale(0.99);}
+
+  /* ===== Case file panel ===== */
+  .casefile{position:sticky;top:24px;}
+  .cf-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed var(--border);padding-bottom:14px;margin-bottom:16px;}
+  .cf-id{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--cyan);}
+  .cf-status{font-family:'IBM Plex Mono',monospace;font-size:11.5px;padding:4px 10px;border-radius:20px;border:1px solid var(--border);color:var(--muted);}
+  .cf-status.secured{color:var(--green);border-color:var(--green);}
+  .cf-status.risk{color:var(--red);border-color:var(--red);}
+
+  .sev-badge{display:inline-flex;align-items:center;gap:8px;font-family:'IBM Plex Mono',monospace;font-size:13px;padding:8px 14px;border-radius:8px;border:1px solid var(--border);margin-bottom:18px;transition:all .25s ease;}
+  .sev-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);}
+  .sev-badge.p1{border-color:var(--red);color:var(--red);background:rgba(229,72,77,0.08);}
+  .sev-badge.p1 .sev-dot{background:var(--red);box-shadow:0 0 8px var(--red);}
+  .sev-badge.p2{border-color:var(--amber);color:var(--amber);background:rgba(242,169,59,0.08);}
+  .sev-badge.p2 .sev-dot{background:var(--amber);box-shadow:0 0 8px var(--amber);}
+  .sev-badge.p3{border-color:var(--blue);color:var(--blue);background:rgba(91,141,239,0.08);}
+  .sev-badge.p3 .sev-dot{background:var(--blue);box-shadow:0 0 8px var(--blue);}
+  .sev-badge.p4{border-color:var(--green);color:var(--green);background:rgba(89,217,160,0.08);}
+  .sev-badge.p4 .sev-dot{background:var(--green);box-shadow:0 0 8px var(--green);}
+
+  .cf-row{margin-bottom:14px;}
+  .cf-row .k{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:.06em;margin-bottom:4px;text-transform:uppercase;}
+  .cf-row .v{font-size:14px;line-height:1.5;color:var(--text);}
+  .cf-row .v.mono{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--cyan);}
+  .cf-row .v.empty{color:var(--muted);font-style:italic;}
+
+  .placeholder{color:var(--muted);font-size:13px;text-align:center;padding:40px 10px;border:1px dashed var(--border);border-radius:10px;}
+
+  footer{margin-top:36px;text-align:center;color:var(--muted);font-size:11.5px;font-family:'IBM Plex Mono',monospace;letter-spacing:.04em;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <div class="eyebrow">SOC · Case Intake</div>
+      <h1>Incident Response Console</h1>
+      <div class="subtitle">Structured logging against the NIST SP 800‑61 lifecycle</div>
+    </div>
+    <div class="clock mono">LOCAL TIME<br><span id="liveClock">--:--:--</span></div>
+  </header>
+
+  <div class="tracker" id="tracker">
+    <div class="stage active" data-stage="1">
+      <div class="num">01</div>
+      <div class="label">Preparation</div>
+      <div class="bar"></div>
+    </div>
+    <div class="stage" data-stage="2">
+      <div class="num">02</div>
+      <div class="label">Detection &amp; Analysis</div>
+      <div class="bar"></div>
+    </div>
+    <div class="stage" data-stage="3">
+      <div class="num">03</div>
+      <div class="label">Containment, Eradication &amp; Recovery</div>
+      <div class="bar"></div>
+    </div>
+    <div class="stage" data-stage="4">
+      <div class="num">04</div>
+      <div class="label">Post-Incident Activity</div>
+      <div class="bar"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- ===== FORM ===== -->
+    <div class="panel">
+      <h2>Log a new incident</h2>
+      <div class="desc">Fields mirror the intake sequence from the response tool — fill in what you know, the console classifies the rest.</div>
+
+      <div class="field">
+        <label>Incident title</label>
+        <input type="text" id="incidentname" placeholder="e.g. Suspicious login from unrecognized device">
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="date">
+        </div>
+        <div class="field">
+          <label>Time</label>
+          <input type="time" id="time">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Evidence summary</label>
+        <textarea id="evidence" placeholder="Logs, alerts, screenshots, indicators observed..."></textarea>
+      </div>
+
+      <div class="field">
+        <label>Incident type</label>
+        <select id="incidenttype">
+          <option value="1">1 — Malware Infection</option>
+          <option value="2">2 — Phishing Attempt</option>
+          <option value="3">3 — Suspicious Login Attempt</option>
+          <option value="4">4 — Unauthorized Access</option>
+          <option value="5">5 — Brute Force Attack</option>
+          <option value="6">6 — Ransomware Activity</option>
+          <option value="7">7 — Data Breach / Data Leak</option>
+          <option value="8">8 — Denial of Service (DoS/DDoS)</option>
+          <option value="9">9 — Insider Threat</option>
+          <option value="10">10 — Web Application Attack</option>
+          <option value="11">11 — Email Compromise</option>
+          <option value="12">12 — Network Intrusion</option>
+          <option value="13">13 — Privilege Escalation</option>
+          <option value="14">14 — Policy Violation</option>
+          <option value="15">15 — Unknown / Other</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Actions taken</label>
+        <textarea id="action" placeholder="Isolation, credential reset, escalation..."></textarea>
+      </div>
+
+      <div class="field">
+        <label>Status — recovered?</label>
+        <div class="toggle">
+          <button type="button" class="on-yes" id="btnYes">YES</button>
+          <button type="button" class="on-no selected" id="btnNo">NO</button>
+        </div>
+      </div>
+
+      <button class="generate" id="generateBtn">Generate case file</button>
+    </div>
+
+    <!-- ===== CASE FILE / OUTPUT ===== -->
+    <div class="panel casefile" id="casefilePanel">
+      <div class="placeholder" id="placeholder">No case generated yet.<br>Fill the form and click <b style="color:var(--text)">Generate case file</b>.</div>
+
+      <div id="cfContent" style="display:none;">
+        <div class="cf-head">
+          <div class="cf-id mono" id="cfId">INC-000000-000</div>
+          <div class="cf-status" id="cfStatus">STATUS</div>
+        </div>
+
+        <div class="sev-badge" id="sevBadge"><span class="sev-dot"></span><span id="sevText">—</span></div>
+
+        <div class="cf-row"><div class="k">Incident title</div><div class="v" id="outTitle">—</div></div>
+        <div class="cf-row"><div class="k">Logged</div><div class="v mono" id="outWhen">—</div></div>
+        <div class="cf-row"><div class="k">Evidence summary</div><div class="v" id="outEvidence">—</div></div>
+        <div class="cf-row"><div class="k">Actions taken</div><div class="v" id="outActions">—</div></div>
+        <div class="cf-row"><div class="k">Root cause</div><div class="v" id="outRootCause">—</div></div>
+        <div class="cf-row"><div class="k">Lessons learned</div><div class="v" id="outLessons">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>NIST SP 800-61 · PREPARATION → DETECTION &amp; ANALYSIS → CONTAINMENT/ERADICATION/RECOVERY → POST-INCIDENT ACTIVITY</footer>
+</div>
+
+<script>
+  // live clock
+  function tick(){
+    const d = new Date();
+    document.getElementById('liveClock').textContent = d.toLocaleTimeString();
+  }
+  tick(); setInterval(tick, 1000);
+
+  // recovered toggle
+  let recovered = false; // default "no", matching the console default flow
+  const btnYes = document.getElementById('btnYes');
+  const btnNo = document.getElementById('btnNo');
+  btnYes.addEventListener('click', ()=>{recovered = true; btnYes.classList.add('selected'); btnNo.classList.remove('selected');});
+  btnNo.addEventListener('click', ()=>{recovered = false; btnNo.classList.add('selected'); btnYes.classList.remove('selected');});
+
+  // stage tracker: move forward as the analyst progresses
+  const stages = document.querySelectorAll('.stage');
+  function setStage(n){
+    stages.forEach(s => s.classList.toggle('active', Number(s.dataset.stage) === n));
+  }
+  ['incidentname','date','time','evidence','incidenttype','action'].forEach(id=>{
+    document.getElementById(id).addEventListener('input', ()=> setStage(2));
+  });
+
+  // ----- exact classification logic ported from incident_response.cpp -----
+  function classify(type, recoveredYes){
+    let severity, rootcause, lessonslearned;
+
+    const critical = [1,4,6,7];
+    const high = [1,4,6,7,12,13];
+    const medium = [2,3,5,11];
+
+    if (critical.includes(type) && !recoveredYes){
+      severity = 'P1 - Critical';
+    } else if (high.includes(type)){
+      severity = 'P2 - High';
+    } else if (medium.includes(type)){
+      severity = 'P3 - Medium';
+    } else {
+      severity = 'P4 - Low';
+    }
+
+    const rootCauses = {
+      1:'Malicious software execution or infected file',
+      2:'User interaction with suspicious email or link',
+      3:'Repeated suspicious authentication attempts',
+      4:'Weak authentication or credential compromise',
+      5:'Repeated password guessing attempts',
+      6:'Malicious ransomware infection',
+      7:'Unauthorized exposure of sensitive data',
+      8:'Network flooding or service disruption attempt',
+      9:'Internal misuse or insider activity',
+      10:'Application vulnerability exploitation',
+      11:'Compromised email account or spoofing attack',
+      12:'Unauthorized network access attempt',
+      13:'Improper privilege management or exploitation',
+      14:'Violation of organizational security policies'
+    };
+    rootcause = rootCauses[type] || 'Cause under investigation';
+
+    if (!recoveredYes){
+      lessonslearned = 'Improve incident response process and strengthen monitoring';
+    } else {
+      const lessons = {
+        1:'Avoid suspicious downloads and improve endpoint security',
+        2:'Increase phishing awareness and verify emails carefully',
+        3:'Enable MFA and strengthen password policies',
+        4:'Improve authentication and access control',
+        5:'Use account lockout and stronger passwords',
+        6:'Maintain backups and strengthen ransomware protection',
+        7:'Improve data protection and access restrictions',
+        8:'Improve traffic monitoring and network defense',
+        9:'Improve employee monitoring and access policies',
+        10:'Patch vulnerabilities and secure web applications',
+        11:'Secure email systems and enable MFA',
+        12:'Strengthen network monitoring and segmentation',
+        13:'Apply least privilege access principles',
+        14:'Increase security awareness and policy enforcement'
+      };
+      lessonslearned = lessons[type] || 'Improve monitoring and investigation practices';
+    }
+
+    return {severity, rootcause, lessonslearned};
+  }
+
+  function sevClass(sev){
+    if (sev.startsWith('P1')) return 'p1';
+    if (sev.startsWith('P2')) return 'p2';
+    if (sev.startsWith('P3')) return 'p3';
+    return 'p4';
+  }
+
+  document.getElementById('generateBtn').addEventListener('click', () => {
+    const title = document.getElementById('incidentname').value.trim() || 'Untitled incident';
+    const date = document.getElementById('date').value;
+    const time = document.getElementById('time').value;
+    const evidence = document.getElementById('evidence').value.trim();
+    const actions = document.getElementById('action').value.trim();
+    const type = Number(document.getElementById('incidenttype').value);
+
+    const {severity, rootcause, lessonslearned} = classify(type, recovered);
+
+    // build a case id
+    const stamp = date ? date.replaceAll('-','') : '000000';
+    const rand = Math.floor(Math.random()*900+100);
+    document.getElementById('cfId').textContent = `INC-${stamp}-${rand}`;
+
+    const statusEl = document.getElementById('cfStatus');
+    if (recovered){
+      statusEl.textContent = 'SECURED';
+      statusEl.className = 'cf-status secured';
+    } else {
+      statusEl.textContent = 'AT RISK';
+      statusEl.className = 'cf-status risk';
+    }
+
+    const badge = document.getElementById('sevBadge');
+    badge.className = 'sev-badge ' + sevClass(severity);
+    document.getElementById('sevText').textContent = severity;
+
+    document.getElementById('outTitle').textContent = title;
+    document.getElementById('outWhen').textContent = `${date || 'DD/MM/YYYY'}  ${time || 'HH:MM'}`;
+    document.getElementById('outEvidence').textContent = evidence || '—';
+    document.getElementById('outEvidence').className = 'v' + (evidence ? '' : ' empty');
+    document.getElementById('outActions').textContent = actions || '—';
+    document.getElementById('outActions').className = 'v' + (actions ? '' : ' empty');
+    document.getElementById('outRootCause').textContent = rootcause;
+    document.getElementById('outLessons').textContent = lessonslearned;
+
+    document.getElementById('placeholder').style.display = 'none';
+    document.getElementById('cfContent').style.display = 'block';
+
+    setStage(4);
+    setTimeout(()=>setStage(3), 900);
+  });
+</script>
+</body>
+</html>
